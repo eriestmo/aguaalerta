@@ -62,7 +62,7 @@ export function Panel() {
       <div className="kpis">
         <div>
           <b>{reportes.filter((r) => !r.prioridad).length}</b>
-          <span>Nuevos</span>
+          <span>Sin clasificar</span>
         </div>
         {Object.entries(estados).map(([v, t]) => (
           <div key={v}>
@@ -137,9 +137,8 @@ export function Panel() {
           <thead>
             <tr>
               <th>Número</th>
-              <th>Tipo</th>
-              <th>Fecha</th>
-              <th>Ubicación</th>
+              <th>Incidente</th>
+              <th>Recibido</th>
               <th>Prioridad</th>
               <th>Estado</th>
             </tr>
@@ -153,9 +152,11 @@ export function Panel() {
                   </Link>
                   {!r.prioridad && <span>Nuevo</span>}
                 </td>
-                <td data-label="Tipo">{tipos[r.tipo]}</td>
-                <td data-label="Fecha">{fecha(r.creado_en)}</td>
-                <td data-label="Ubicación">{r.senas || `${r.lat}, ${r.lng}`}</td>
+                <td data-label="Incidente">
+                  <b>{tipos[r.tipo]}</b>
+                  <span>{r.senas || `${r.lat}, ${r.lng}`}</span>
+                </td>
+                <td data-label="Recibido">{fecha(r.creado_en)}</td>
                 <td data-label="Prioridad">
                   <Prioridad valor={r.prioridad} />
                 </td>

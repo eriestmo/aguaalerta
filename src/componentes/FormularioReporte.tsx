@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useSesion } from '../lib/sesion'
 import { tipos, medios } from '../lib/formato'
 import { ubicacionValida, validarFoto } from '../lib/validaciones'
-import { Campo, ErrorAviso } from './UI'
+import { Campo, ErrorAviso, PantallaEstado } from './UI'
+import { enviarReporte, esErrorDeRed, flujoOffline, guardarBorrador } from '../lib/sinConexion'
 import { MapaSelector } from './Mapa'
+import { Icono } from './Icono'
 import { enfocarError } from '../lib/formato'
 import type { Punto } from './Mapa'
 interface Foto {
@@ -19,6 +20,7 @@ export function FormularioReporte({ asistido = false }: { asistido?: boolean }) 
   const navegar = useNavigate()
   const [solicitud] = useState(() => crypto.randomUUID())
   const enviando = useRef(false)
+  const [flujo, dispatch] = useReducer(flujoOffline, { fase: 'editando' })
   const [tipo, setTipo] = useState(''),
     [descripcion, setDescripcion] = useState(''),
     [senas, setSenas] = useState('')
@@ -77,50 +79,93 @@ export function FormularioReporte({ asistido = false }: { asistido?: boolean }) 
       enfocarError()
       return
     }
+    if (!asistido && !navigator.onLine) {
+      dispatch({ t: 'sin-conexion' })
+      return
+    }
     enviando.current = true
     setOcupado(true)
     setError('')
     try {
       if (!session) throw new Error('sesion')
-      for (const foto of fotos) {
-        if (foto.ruta) continue
-        const ruta = `${session.user.id}/${solicitud}/${crypto.randomUUID()}.${foto.ext}`
-        const { error: fallo } = await supabase.storage.from('fotos').upload(ruta, foto.archivo, {
-          contentType: foto.ext === 'jpg' ? 'image/jpeg' : 'image/png',
-        })
-        if (fallo) throw fallo
-        foto.ruta = ruta
-      }
-      const parametros = {
-        p_solicitud: solicitud,
-        p_tipo: tipo,
-        p_descripcion: descripcion,
-        p_lat: punto?.[0] ?? null,
-        p_lng: punto?.[1] ?? null,
-        p_senas: senas,
-      }
-      const { data, error: fallo } = asistido
-        ? await supabase.rpc('registrar_reporte_asistido', {
-            ...parametros,
-            p_medio: medio,
-            p_nombre: nombre,
-            p_telefono: telefono,
-          })
-        : await supabase.rpc('crear_reporte', { ...parametros, p_fotos: fotos.map((f) => f.ruta) })
-      if (fallo || !data?.[0]) throw fallo || new Error('sin-confirmacion')
-      navegar(asistido ? `/panel/reportes/${data[0].id}` : `/reportes/${data[0].id}/confirmacion`, {
-        state: { numero: data[0].numero },
+      const r = await enviarReporte(
+        session.user.id,
+        { solicitud, tipo, descripcion, senas, punto, fotos },
+        asistido ? { medio, nombre, telefono } : undefined
+      )
+      navegar(asistido ? `/panel/reportes/${r.id}` : `/reportes/${r.id}/confirmacion`, {
+        state: { numero: r.numero },
       })
-    } catch {
-      setError('No se pudo confirmar el envío. Inténtelo de nuevo')
+    } catch (fallo) {
+      if (!asistido && esErrorDeRed(fallo)) dispatch({ t: 'sin-conexion' })
+      else setError('No se pudo confirmar el envío. Inténtelo de nuevo')
     } finally {
       enviando.current = false
       setOcupado(false)
     }
   }
+  async function guardar() {
+    dispatch({ t: 'guardar' })
+    try {
+      await guardarBorrador({
+        solicitud,
+        usuario: session!.user.id,
+        tipo,
+        descripcion,
+        senas,
+        punto,
+        fotos: fotos.map(({ archivo, ext, ruta }) => ({ archivo, ext, ruta })),
+        creado: Date.now(),
+      })
+      dispatch({ t: 'guardado', id: solicitud })
+    } catch {
+      dispatch({ t: 'fallo', error: 'No se pudo guardar en este dispositivo' })
+    }
+  }
+  if (flujo.fase !== 'editando')
+    return flujo.fase === 'guardado' ? (
+      <PantallaEstado
+        ok
+        titulo="Reporte guardado"
+        texto="El reporte sigue disponible al volver a abrir la app. Puede reintentar el envío desde Mis reportes."
+        valor="En cola"
+        pill="Sin conexión"
+      >
+        <Link className="btn btn-pri" to="/reportes" state={{ reintentar: flujo.id }}>
+          Reintentar envío
+        </Link>
+        <Link className="btn btn-sec" to="/reportes">
+          Volver a mis reportes
+        </Link>
+      </PantallaEstado>
+    ) : (
+      <PantallaEstado
+        titulo="Sin conexión"
+        texto="Puedes guardar el reporte con su descripción, fotos y ubicación en este dispositivo."
+        valor="Sin enviar"
+        pill="Sin conexión"
+        aviso={flujo.fase === 'sin-conexion' ? (flujo.error ?? '') : ''}
+      >
+        <button
+          className="btn btn-pri"
+          disabled={flujo.fase === 'guardando'}
+          onClick={() => void guardar()}
+        >
+          {flujo.fase === 'guardando' ? 'Guardando…' : 'Guardar en este dispositivo'}
+        </button>
+        <Link className="btn btn-sec" to="/reportes">
+          Volver a mis reportes
+        </Link>
+      </PantallaEstado>
+    )
   return (
     <>
       <header className="hd bar">
+        {!asistido && (
+          <Link className="ib" to="/reportes" aria-label="Volver a mis reportes">
+            <Icono nombre="back" size={24} />
+          </Link>
+        )}
         <h1>{asistido ? 'Registrar reporte de un vecino' : 'Nuevo reporte'}</h1>
       </header>
       <form className="c col" onSubmit={enviar} noValidate>
@@ -164,7 +209,7 @@ export function FormularioReporte({ asistido = false }: { asistido?: boolean }) 
             </>
           )}
           <div className="field">
-            <label htmlFor="tipo">¿Qué pasa?</label>
+            <label htmlFor="tipo">{asistido ? 'Tipo de incidente' : '¿Qué pasa?'}</label>
             <select
               id="tipo"
               className="inp"

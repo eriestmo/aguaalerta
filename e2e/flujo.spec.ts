@@ -132,7 +132,7 @@ test.describe.serial('recorrido completo', () => {
     await expect(page).toHaveURL(/\/asignados/)
     await page.getByText(numero).click()
     await page.getByRole('button', { name: 'Guardar estado' }).waitFor()
-    await page.getByLabel('Actualizar estado').selectOption({ label: 'Resuelto' })
+    await page.getByLabel('Estado', { exact: true }).selectOption({ label: 'Resuelto' })
     await page.getByRole('button', { name: 'Guardar estado' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     const aviso = page.waitForResponse(/notificar-estado/)
@@ -154,6 +154,48 @@ test.describe.serial('recorrido completo', () => {
       .poll(async () => (await correosDe(correo)).some((m) => m.Subject.includes(numero)))
       .toBe(true)
     await salir(page)
+  })
+
+  test('RF-11 guarda un reporte con foto sin red y lo reenvía', async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await ingresar(page, correo, contrasena)
+    await expect(page).toHaveURL(/\/reportes/)
+    await page.goto('/reportes/nuevo')
+    await page.getByLabel('¿Qué pasa?').selectOption({ label: 'Fuga de agua' })
+    const descripcion = 'Reporte de prueba guardado sin conexión'
+    await page.getByLabel('Descripción').fill(descripcion)
+    await page.getByLabel(/Señas/).fill('Frente al salón comunal')
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: 'fuga.png',
+      mimeType: 'image/png',
+      buffer: png,
+    })
+    await context.setOffline(true)
+    try {
+      await page.getByRole('button', { name: 'Enviar reporte' }).click()
+      await expect(page.getByRole('heading', { name: 'Sin conexión' })).toBeVisible()
+      await page.getByRole('button', { name: 'Guardar en este dispositivo' }).click()
+      await expect(page.getByRole('heading', { name: 'Reporte guardado' })).toBeVisible()
+    } finally {
+      await context.setOffline(false)
+    }
+    await page.goto('/reportes')
+    await expect(page.getByText('Sin enviar', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Reintentar envío' }).click()
+    await expect(page.getByRole('heading', { name: 'Envío sin confirmar' })).toBeVisible()
+    await page.getByRole('button', { name: 'Reintentar envío' }).click()
+    await expect(page.getByRole('heading', { name: 'Reporte enviado' })).toBeVisible()
+    const numeroReenviado = (
+      await page
+        .getByText(/^AA-\d+/)
+        .first()
+        .innerText()
+    ).trim()
+    await page.goto('/reportes')
+    await expect(page.getByText('Sin enviar', { exact: true })).toHaveCount(0)
+    await page.getByText(numeroReenviado, { exact: true }).click()
+    await expect(page.getByText(descripcion)).toBeVisible()
+    await expect(page.locator('img[alt*="otograf"]').first()).toBeVisible()
   })
 
   test('RF-12 reporte asistido y personal', async ({ page }) => {

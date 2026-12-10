@@ -143,10 +143,14 @@ export function Personal() {
             <tbody>
               {personas.map((p) => (
                 <tr key={p.id}>
-                  <td data-label="Nombre">{p.nombre}</td>
+                  <td data-label="Nombre">
+                    <b>{p.nombre}</b>
+                  </td>
                   <td data-label="Correo">{p.correo}</td>
                   <td data-label="Perfil">{roles[p.rol as keyof typeof roles]}</td>
-                  <td data-label="Estado">{p.activo ? 'Activa' : 'Inactiva'}</td>
+                  <td data-label="Estado">
+                    {p.activo ? <span className="pill st-r">Activa</span> : 'Inactiva'}
+                  </td>
                   <td data-label="Acciones">
                     <button
                       className="btn btn-sec sm"
@@ -177,6 +181,7 @@ export function Personal() {
               ))}
             </tbody>
           </table>
+          <p className="note warn">Debe existir al menos un administrador activo.</p>
         </>
       )}
       {editar && (

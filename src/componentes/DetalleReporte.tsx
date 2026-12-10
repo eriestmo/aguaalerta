@@ -6,6 +6,7 @@ import { useSesion } from '../lib/sesion'
 import { estados, fecha, medios, prioridades, tipos } from '../lib/formato'
 import { Dialogo, ErrorAviso, Estado, Prioridad } from './UI'
 import { MapaVista } from './Mapa'
+import { Icono } from './Icono'
 export function DetalleReporte() {
   const { id } = useParams(),
     { perfil } = useSesion()
@@ -142,12 +143,27 @@ export function DetalleReporte() {
   return (
     <>
       <header className="hd bar">
-        <div>
-          <Link className="lk" to={ciudadano ? '/reportes' : oficina ? '/panel' : '/asignados'}>
-            Reportes
-          </Link>
-          <h1 className="mono">{reporte.numero}</h1>
-        </div>
+        {oficina ? (
+          <div>
+            <Link className="lk" to="/panel">
+              Reportes
+            </Link>{' '}
+            /<h1 className="mono">{reporte.numero}</h1>
+          </div>
+        ) : (
+          <>
+            <Link
+              className="ib"
+              to={ciudadano ? '/reportes' : '/asignados'}
+              aria-label={ciudadano ? 'Volver a mis reportes' : 'Volver a mis asignados'}
+            >
+              <Icono nombre="back" size={24} />
+            </Link>
+            <h1>
+              {ciudadano ? 'Reporte' : 'Atender'} <span className="mono">{reporte.numero}</span>
+            </h1>
+          </>
+        )}
         <div className="stat">
           <span>Estado actual</span>
           <Estado valor={reporte.estado} />
@@ -245,7 +261,7 @@ export function DetalleReporte() {
                 </section>
               )}
               <section className="panel">
-                <label htmlFor="estado">Actualizar estado</label>
+                <label htmlFor="estado">Estado</label>
                 <select
                   id="estado"
                   className="inp"

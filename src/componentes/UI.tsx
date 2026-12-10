@@ -165,3 +165,45 @@ export function Marco({ panel = false }: { panel?: boolean }) {
     </div>
   )
 }
+// Pantallas RF-11 (16, 17 y 18): mismo patrón visual que la confirmación de envío.
+export function PantallaEstado({
+  titulo,
+  texto,
+  valor,
+  pill,
+  ok = false,
+  aviso = '',
+  children,
+}: {
+  titulo: string
+  texto: string
+  valor: string
+  pill: string
+  ok?: boolean
+  aviso?: string
+  children: ReactNode
+}) {
+  return (
+    <>
+      <div className="done" role="status">
+        {ok && (
+          <span className="okc" aria-hidden="true">
+            <Icono nombre="check" size={38} />
+          </span>
+        )}
+        <h1>{titulo}</h1>
+        <p>{texto}</p>
+        <div className="tick">
+          <span>Estado del reporte</span>
+          <b className="mono">{valor}</b>
+        </div>
+        <ErrorAviso texto={aviso} />
+        <span className="pill st-p">
+          <Icono nombre="clock" size={15} />
+          {pill}
+        </span>
+      </div>
+      <div className="c">{children}</div>
+    </>
+  )
+}

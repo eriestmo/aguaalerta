@@ -4,6 +4,7 @@ import { divIcon } from 'leaflet'
 import type { Marker as Marcador } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { ErrorAviso } from './UI'
+import { Icono } from './Icono'
 export type Punto = [number, number]
 const valores = (import.meta.env.VITE_MAPA_CENTRO || '10.3833,-85.7167').split(',').map(Number)
 const centro: Punto =
@@ -97,11 +98,12 @@ export function MapaVista({ punto }: { punto: Punto }) {
     <>
       <Mapa punto={punto} />
       <a
-        className="lk"
+        className="btn btn-sec sm"
         target="_blank"
         rel="noopener noreferrer"
         href={`https://www.openstreetmap.org/?mlat=${punto[0]}&mlon=${punto[1]}#map=18/${punto[0]}/${punto[1]}`}
       >
+        <Icono nombre="map" />
         Abrir en mapas
       </a>
     </>

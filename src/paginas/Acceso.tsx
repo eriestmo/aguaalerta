@@ -5,6 +5,7 @@ import { inicio, useSesion } from '../lib/sesion'
 import { correoValido, contrasenaValida } from '../lib/validaciones'
 import { errorFuncion } from '../lib/errores'
 import { Campo, ErrorAviso, Logo } from '../componentes/UI'
+import { Icono } from '../componentes/Icono'
 import { enfocarError } from '../lib/formato'
 import { enlaceApp } from '../lib/formato'
 export function Acceso() {
@@ -99,7 +100,12 @@ export function Acceso() {
       }
     } catch {
       if (registro || recuperar) setError('No se pudo completar la solicitud. Inténtelo de nuevo')
-      else setError(nueva ? 'No se pudo cambiar la contraseña' : 'No se pudo iniciar sesión. Inténtelo de nuevo')
+      else
+        setError(
+          nueva
+            ? 'No se pudo cambiar la contraseña'
+            : 'No se pudo iniciar sesión. Inténtelo de nuevo'
+        )
     } finally {
       setOcupado(false)
     }
@@ -113,15 +119,20 @@ export function Acceso() {
         : 'Ingresar'
   return (
     <div className="screen phone acceso">
-      <div className="hero">
-        <Logo />
-        <h1 className="brand">{titulo}</h1>
-        <p>
-          {registro || recuperar || nueva
-            ? 'ASADA Comunal de Lorena'
-            : 'Avise a su ASADA de una fuga o falla de agua y vea cómo avanza.'}
-        </p>
-      </div>
+      {registro || recuperar || nueva ? (
+        <header className="bar">
+          <Link className="ib" to="/ingresar" aria-label="Volver a ingresar">
+            <Icono nombre="back" size={24} />
+          </Link>
+          <h1>{titulo}</h1>
+        </header>
+      ) : (
+        <div className="hero">
+          <Logo />
+          <h1 className="brand">{titulo}</h1>
+          <p>Avise a su ASADA de una fuga o falla de agua y vea cómo avanza.</p>
+        </div>
+      )}
       <div className="c">
         {cargando ? (
           <p role="status">Cargando sesión…</p>
@@ -207,6 +218,11 @@ export function Acceso() {
               </div>
             )}
             <ErrorAviso texto={error || errorSesion} />
+            {!registro && !nueva && !recuperar && (
+              <Link className="lk r" to="/recuperar">
+                Olvidé mi contraseña
+              </Link>
+            )}
             {mensaje && (
               <p className="note ok" role="status">
                 {mensaje}
@@ -223,22 +239,24 @@ export function Acceso() {
             </button>
           </form>
         )}
-        {pathname !== '/ingresar' && (
+        {nueva && (
           <Link className="lk" to="/ingresar">
             Ingresar
           </Link>
         )}
-        {!registro && (
-          <Link className="lk" to="/crear-cuenta">
-            Crear cuenta
-          </Link>
+        {!registro && !nueva && !recuperar && (
+          <>
+            <p className="hint c">
+              ¿No tiene cuenta?{' '}
+              <Link className="lk" to="/crear-cuenta">
+                Crear cuenta
+              </Link>
+            </p>
+            <Link className="lk" to="/privacidad">
+              Aviso de privacidad
+            </Link>
+          </>
         )}
-        <Link className="lk" to="/recuperar">
-          Olvidé mi contraseña
-        </Link>
-        <Link className="lk" to="/privacidad">
-          Aviso de privacidad
-        </Link>
         {!registro && !nueva && !recuperar && (
           <div className="alt">
             <p>
